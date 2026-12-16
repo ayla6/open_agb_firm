@@ -38,7 +38,7 @@ extern u8 gbaGpuList2[GBA_LIST2_SIZE];
 
 
 
-void patchGbaGpuCmdList(const u8 scaleType, const bool useSecondTexture);
+void patchGbaGpuCmdList(u8 scaleType, const bool useSecondTexture, const bool bottomScreen);
 
 #ifdef __cplusplus
 } // extern "C"

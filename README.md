@@ -72,6 +72,11 @@ General settings.
 ### Video
 Video-related settings.
 
+`string screen` - Screen to display the game on.
+* Default: `top`
+* Options: `top`, `bottom`
+* When set to `bottom`, the game is drawn pixel-perfect and centered on the bottom screen; the scaler setting is ignored.
+
 `string scaler` - Video scaler.
 * Default: `matrix`
 * Options: `none`, `bilinear`, `matrix`

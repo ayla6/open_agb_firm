@@ -58,6 +58,17 @@ static volatile bool g_videoBusy = false;
 static KHandle g_videoIdleEvent = 0;
 static bool g_gpuInited = false;
 
+static inline bool bottomScreenEnabled(void)
+{
+	return g_oafConfig.screen != 0;
+}
+
+static inline u8 effectiveScaler(void)
+{
+	// Bottom screen mode always uses pixel-perfect 1:1 rendering.
+	return bottomScreenEnabled() ? 0 : g_oafConfig.scaler;
+}
+
 static const u32 g_topLcdCurveCorrect[73] =
 {
 	// Curve correction from 3DS top LCD gamma to 2.2 gamma for all channels.
@@ -409,8 +420,18 @@ static void gbaGfxHandler(void *args)
 		}
 		GX_processCommandList(listSize, list);
 		GFX_waitForP3D();
-		GX_displayTransfer((u32*)GPU_RENDER_BUF_ADDR, PPF_DIM(240, 400), GFX_getBuffer(GFX_LCD_TOP, GFX_SIDE_LEFT),
-		                   PPF_DIM(240, 400), PPF_O_FMT(GX_BGR8) | PPF_I_FMT(GX_BGR8));
+		if(bottomScreenEnabled())
+		{
+			GX_displayTransfer((u32*)GPU_RENDER_BUF_ADDR, PPF_DIM(240, 320),
+			                   GFX_getBuffer(GFX_LCD_BOT, GFX_SIDE_LEFT), PPF_DIM(240, 320),
+			                   PPF_O_FMT(GX_BGR565) | PPF_I_FMT(GX_BGR8));
+		}
+		else
+		{
+			GX_displayTransfer((u32*)GPU_RENDER_BUF_ADDR, PPF_DIM(240, 400),
+			                   GFX_getBuffer(GFX_LCD_TOP, GFX_SIDE_LEFT), PPF_DIM(240, 400),
+			                   PPF_O_FMT(GX_BGR8) | PPF_I_FMT(GX_BGR8));
+		}
 		GFX_waitForPPF();
 		GFX_swapBuffers();
 
@@ -451,7 +472,7 @@ static void bootColorConverter(void)
 	__dsb();
 
 	__systemWaitCore1Standby();
-	__systemBootCore1((g_oafConfig.scaler < 2 ? convert160pFrameFast : convert240pFrameFast));
+	__systemBootCore1((effectiveScaler() < 2 ? convert160pFrameFast : convert240pFrameFast));
 }
 
 void OAF_videoSuspend(void)
@@ -498,7 +519,8 @@ void OAF_videoSuspend(void)
 
 static void loadBorderForUnscaledMode(void)
 {
-	if(g_oafConfig.scaler != 0)
+	// The border is only valid for the top screen's 240x400 render buffer.
+	if(bottomScreenEnabled() || effectiveScaler() != 0)
 		return;
 
 	/*
@@ -529,7 +551,7 @@ void OAF_videoResume(void)
 		 * Rebuild all color-profile state that is not part of libn3ds' generic
 		 * graphics cold-resume contract.
 		 */
-		patchGbaGpuCmdList(g_oafConfig.scaler, true);
+		patchGbaGpuCmdList(effectiveScaler(), true, bottomScreenEnabled());
 		makeColorLut(&g_colorProfiles[g_oafConfig.colorProfile - 1]);
 
 		if(g_convFinishedEvent != 0) clearEvent(g_convFinishedEvent);
@@ -594,16 +616,17 @@ static KHandle setupFrameCapture(const u8 scaler, const bool colorCorrectionEnab
 
 KHandle OAF_videoInit(void)
 {
+	const bool bottom = bottomScreenEnabled();
 #ifdef NDEBUG
-	// Force black and turn the backlight off on the bottom screen.
+	// Force black and turn the backlight off on the unused screen.
 	// Don't turn the backlight off on 2DS (1 panel).
-	GFX_setForceBlack(false, true);
+	GFX_setForceBlack(bottom, !bottom);
 	if(MCU_getSystemModel() != SYS_MODEL_2DS)
-		GFX_powerOffBacklight(GFX_BL_BOT);
+		GFX_powerOffBacklight(bottom ? GFX_BL_TOP : GFX_BL_BOT);
 #endif
 
 	// Initialize frame capture.
-	const u8 scaler = g_oafConfig.scaler;
+	const u8 scaler = effectiveScaler();
 	const u8 colorProfile = g_oafConfig.colorProfile;
 	KHandle frameReadyEvent;
 	KHandle convFinishedEvent;
@@ -615,7 +638,7 @@ KHandle OAF_videoInit(void)
 		g_convFinishedEvent = convFinishedEvent;
 
 		// Patch GPU cmd list with texture location 2.
-		patchGbaGpuCmdList(scaler, true);
+		patchGbaGpuCmdList(scaler, true, bottom);
 
 		// Compute the (linear) 3D lookup table.
 		makeColorLut(&g_colorProfiles[colorProfile - 1]);
@@ -630,7 +653,7 @@ KHandle OAF_videoInit(void)
 		frameReadyEvent = setupFrameCapture(scaler, false);
 
 		// Patch GPU cmd list with texture location 1.
-		patchGbaGpuCmdList(scaler, false);
+		patchGbaGpuCmdList(scaler, false, bottom);
 	}
 
 	// Start frame handler.

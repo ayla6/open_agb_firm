@@ -118,7 +118,7 @@ void OAF_sleep(void)
 
 #ifdef NDEBUG
 	/* Cold graphics resume clears force-black; restore OAF's release policy. */
-	GFX_setForceBlack(false, true);
+	GFX_setForceBlack(g_oafConfig.screen != 0, g_oafConfig.screen == 0);
 #endif
 
 	wakeGba(gbaStopOwner);

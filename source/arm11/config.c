@@ -34,6 +34,7 @@
                         "useSavesFolder=true\n\n" \
                                                   \
                         "[video]\n"               \
+                        "screen=top\n"            \
                         "scaler=matrix\n"         \
                         "colorProfile=none\n"     \
                         "contrast=1.0\n"          \
@@ -61,6 +62,7 @@ OafConfig g_oafConfig =
 	true,  // useSavesFolder
 
 	// [video]
+	0,     // screen
 	2,     // scaler
 	0,     // colorProfile
 	1.f,   // contrast
@@ -151,7 +153,14 @@ static int cfgIniCallback(void *user, const char *section, const char *name, con
 	}
 	else if(strcmp(section, "video") == 0)
 	{
-		if(strcmp(name, "scaler") == 0)
+		if(strcmp(name, "screen") == 0)
+		{
+			if(strcmp(value, "top") == 0)
+				config->screen = 0;
+			else if(strcmp(value, "bottom") == 0)
+				config->screen = 1;
+		}
+		else if(strcmp(name, "scaler") == 0)
 		{
 			if(strcmp(value, "none") == 0)
 				config->scaler = 0;

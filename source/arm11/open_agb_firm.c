@@ -138,10 +138,11 @@ static void updateBacklight(void)
 		if(kHeld == (KEY_X | KEY_DDOWN))
 			changeBacklight(-steps);
 
+		// Active display's backlight. On 2DS the bottom bits control the whole panel.
+		const GfxBl lcd = (MCU_getSystemModel() != SYS_MODEL_2DS && g_oafConfig.screen == 0 ? GFX_BL_TOP : GFX_BL_BOT);
 		// Disable backlight switching in debug builds on 2DS.
-		const GfxBl lcd = (MCU_getSystemModel() != SYS_MODEL_2DS ? GFX_BL_TOP : GFX_BL_BOT);
 #ifndef NDEBUG
-		if(lcd != GFX_BL_BOT)
+		if(MCU_getSystemModel() != SYS_MODEL_2DS)
 #endif
 		{
 			// Turn off backlight.

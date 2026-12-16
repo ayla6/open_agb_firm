@@ -167,8 +167,11 @@ alignas(16) u8 gbaGpuList2[GBA_LIST2_SIZE] =
 
 
 
-void patchGbaGpuCmdList(const u8 scaleType, const bool useSecondTexture)
+void patchGbaGpuCmdList(u8 scaleType, const bool useSecondTexture, const bool bottomScreen)
 {
+	// Bottom screen output is always pixel-perfect (1:1).
+	if(bottomScreen) scaleType = 0;
+
 	if(useSecondTexture)
 	{
 		u32 tmp = GPU_TEXTURE2_ADDR>>3;
@@ -224,6 +227,35 @@ void patchGbaGpuCmdList(const u8 scaleType, const bool useSecondTexture)
 		memcpy(&gbaGpuList2[380], &tmp, 4);
 	}
 	// else nothing to do.
+
+	if(bottomScreen)
+	{
+		// 240x320 framebuffer and render buffer dimensions.
+		u32 tmp = 0x0113F0F0u;
+		memcpy(&gbaGpuInitList[0x14], &tmp, 4);
+		memcpy(&gbaGpuInitList[0x18], &tmp, 4);
+		memcpy(&gbaGpuList2[0x14], &tmp, 4);
+		memcpy(&gbaGpuList2[0x18], &tmp, 4);
+
+		// Viewport height 320 (half-height 160) and inverse height 1/160.
+		tmp = 0x00464000u;
+		memcpy(&gbaGpuInitList[0x5C], &tmp, 4);
+		memcpy(&gbaGpuList2[0x5C], &tmp, 4);
+		tmp = 0x3799999Au;
+		memcpy(&gbaGpuInitList[0x60], &tmp, 4);
+		memcpy(&gbaGpuList2[0x60], &tmp, 4);
+
+		// Center the 240x160 quad in the 240x320 render buffer.
+		// X coordinates 80 and 320 become 40 and 280.
+		gbaGpuInitList[0x3BE] = 0x44;
+		gbaGpuInitList[0x3DD] = 0x18;
+		gbaGpuInitList[0x3FE] = 0x44;
+		gbaGpuInitList[0x41D] = 0x18;
+		gbaGpuList2[0x10E] = 0x44;
+		gbaGpuList2[0x12D] = 0x18;
+		gbaGpuList2[0x14E] = 0x44;
+		gbaGpuList2[0x16D] = 0x18;
+	}
 
 	flushDCacheRange(gbaGpuInitList, sizeof(gbaGpuInitList));
 	flushDCacheRange(gbaGpuList2, sizeof(gbaGpuList2));
